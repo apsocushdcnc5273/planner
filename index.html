@@ -265,6 +265,7 @@ body[data-sky=night] [data-season=winter] .tree,body[data-sky=night] [data-seaso
 #splash .bar{height:12px;border-radius:99px;background:#efe3bd;border:1px solid #c9a648;overflow:hidden;display:flex;direction:rtl}#splash .bar i{width:0;background:linear-gradient(90deg,#8a6410,#f3d77a,#a67c1e)}
 #splash .o{color:#c9a648;margin-top:12px;letter-spacing:8px}
 [hidden]{display:none!important}
+#sp #jdbox{margin-top:0}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
@@ -368,7 +369,7 @@ function card(t){
  
  const nm=el('input'),rn=el('button','big','✏️ ذخیره‌ی اسم جدید');nm.value=t.n;nm.setAttribute('aria-label','تغییر اسم');rn.onclick=()=>{const n=nm.value.trim();if(n&&!dup(n,isMain(t)))set(t,'n',n)};c.append(nm,rn);
  const gs=el('select');gs.className='grp';gs.setAttribute('aria-label','گروه مرتبط');['بدون گروه مرتبط','◆ گروه ۱','★ گروه ۲','● گروه ۳','▲ گروه ۴','✿ گروه ۵'].forEach((x,i)=>gs.add(new Option(x,i)));gs.value=t.g||0;gs.onchange=()=>set(t,'g',+gs.value);c.append(gs);
- if(!isMain(t)&&t.s!=4){const tm=el('button','big','➡️ بردن به فردا');tm.onclick=()=>{const d=new Date(iso()+'T12:00');d.setDate(d.getDate()+1);t.d=d.toISOString().slice(0,10);if(t.s==5)t.s=2;save();draw()};c.append(tm)}
+ if(!isMain(t)&&t.s!=4){const tm=el('button','big','➡️ بردن به فردا');tm.onclick=()=>{const d=new Date(iso()+'T12:00');d.setDate(d.getDate()+1);t.d=d.toISOString().slice(0,10);if(t.ed&&t.ed<t.d)t.ed='';if(t.s==5)t.s=2;save();draw()};c.append(tm)}
  
  if(t.s<4){const a=el('div','alert');a.task=t;alertFill(a);c.prepend(a)}
  const more=el('details'),kids=[...c.children];const box=el('div','opts');box.append(...kids.slice(kids.indexOf(top)+1));more.append(el('summary','','⋯ گزینه‌ها'),box);c.append(more);
@@ -406,7 +407,7 @@ function section(title,list,empty){
  if(!list.length)v.append(el('p','empty',empty))}
 function draw(){
  $('view').textContent='';document.body.dataset.tab=tab;$('sky').hidden=tab>=0;$('gform').hidden=tab!=7;$('q').hidden=tab!=0&&tab!=1;if(!$('q').hidden){$('q').value=Q[tab];$('q').placeholder=tab?'🔍 جست‌وجو در برنامه ریزی':'🔍 جست‌وجو در روزانه';$('q').setAttribute('aria-label',$('q').placeholder)}$('form').hidden=tab<0||tab>1;$('nav').hidden=tab>=0;$('back').hidden=tab<0;
- upNext();$('dq').hidden=$('jdbox').hidden=tab==1;$('long').hidden=tab!=1;longUI();
+ upNext();$('dq').hidden=true;$('jdbox').hidden=tab==1;$('long').hidden=tab!=1;longUI();
  [...$('nav').children].forEach((b,i)=>b.setAttribute('aria-pressed',i==tab));
  if(tab<0)return;
   if(tab==5){backupView();return}
@@ -518,9 +519,9 @@ function setDay(v){const x=days.find(d=>d.iso==v);if(x)fill(x.y,x.m,x.d)}
 function resetForm(){$('text').value=$('gname').value='';setHM('time','');setHM('end','');peT=false;PS.put(iso());PE.put(iso());$('sp').hidden=$('ep').hidden=$('err').hidden=true;$('st').value=$('pri').value=2;$('long').setAttribute('aria-pressed','false');$('help').setAttribute('aria-pressed','false');setDay(iso())}
 function startEdit(t){editing=t;const m=isMain(t),src=t.hold||t;tab=m?1:0;group=null;Q=['',''];draw();resetForm();
  $('text').value=t.n;$('pri').value=t.p;$('help').setAttribute('aria-pressed',!!t.help);$('long').setAttribute('aria-pressed',!!t.long);setHM('time',src.t);setHM('end',src.e);
- if(m){PS.put(t.d);PE.put(src.ed||t.d);peT=!!src.ed}else setDay(t.d);editUI();longUI();draw();scrollTo(0,0)}
+ if(m){PS.put(t.d);PE.put(src.ed||t.d);peT=!!src.ed}else{setDay(t.d);PE.put(src.ed||t.d);peT=!!src.ed};editUI();longUI();draw();scrollTo(0,0)}
 function saveEdit(n){const t=editing,m=isMain(t),lg=m&&$('long').getAttribute('aria-pressed')=='true';if(dup(n,m))return;
- const d=m?PS.get():$('date').value||iso(),tm=$('time').value,e=lg?'':$('end').value,ed=m&&!lg?(peT?PE.get():(e?d:'')):'';
+ const d=m?PS.get():$('date').value||iso(),tm=$('time').value,e=lg?'':$('end').value,ed=!lg?(peT?PE.get():(m&&e?d:'')):'';
  const bad=!!ed&&ed+(e||'23:59')<d+(tm||'00:00');$('err').hidden=!bad;if(bad)return;
  if(m&&d!=t.d&&t.since&&d<iso())t.since=+new Date(d+'T'+(tm||'00:00'));
  delete t.hold;delete t.fix;Object.assign(t,{n,d,t:tm,e,ed,p:+$('pri').value,help:$('help').getAttribute('aria-pressed')=='true',long:lg,main:m});
@@ -563,16 +564,17 @@ function pick(id,days){
  s.forEach((x,i)=>{x.setAttribute('aria-label',['روز','ماه','سال'][i]);x.onchange=()=>{set(+s[2].value,+s[1].value,+s[0].value);$('err').hidden=true};$(id).append(x)});
  set(now.y,now.m,now.d);
  return {put:v=>{const x=days.find(z=>z.iso==v);if(x)set(x.y,x.m,x.d)},get:()=>days.find(x=>x.y==s[2].value&&x.m==s[1].value&&x.d==s[0].value).iso}}
-function longUI(){const L=tab==1&&$('long').getAttribute('aria-pressed')=='true';$('be').hidden=L;if(L)$('ep').hidden=true;$('ps').hidden=$('pe').hidden=tab!=1;label()}
-function label(){[['bs','▶️ شروع',PS,'time'],['be','🏁 پایان',PE,'end']].forEach(([b,n,p,i])=>$(b).textContent=n+'\n'+(tab==1?(i=='end'&&!peT&&!$(i).value?'بدون تاریخ':fa(p.get())+yr(p.get()))+'\n':'')+($(i).value?'ساعت '+num($(i).value):'انتخاب ساعت'))}
+function longUI(){const L=tab==1&&$('long').getAttribute('aria-pressed')=='true';$('be').hidden=L;if(L)$('ep').hidden=true;$('ps').hidden=tab!=1;label()}
+function label(){[['bs','▶️ شروع',PS,'time'],['be','🏁 پایان',PE,'end']].forEach(([b,n,p,i])=>$(b).textContent=n+'\n'+(d=>(i=='end'&&!peT&&!$(i).value?'بدون تاریخ':fa(d)+yr(d))+'\n')(i=='end'&&peT?PE.get():tab==1?PS.get():$('date').value||iso())+($(i).value?'ساعت '+num($(i).value):'انتخاب ساعت'))}
 [['bs','sp','ep'],['be','ep','sp']].forEach(([b,a,o])=>$(b).onclick=()=>{$(a).hidden=!$(a).hidden;$(o).hidden=true});
+$('sp').prepend($('jdbox'));$('jdbox').addEventListener('change',()=>{if(!peT)PE.put($('date').value)});
 var peT=false;$('ps').addEventListener('change',()=>{if(!peT)PE.put(PS.get())});$('pe').addEventListener('change',()=>{peT=true});
 $('form').addEventListener('change',label);
 const past=()=>days;
 var PS=pick('ps',past()),PE=pick('pe',past()),GS=pick('gs',past());
 function yr(d){const y=x=>new Date(x+'T12:00').toLocaleDateString((EN?'en-US-u-ca-persian':'fa-IR-u-ca-persian'),{year:'numeric'});return y(d)==y(iso())?'':' '+y(d)}
 function when(t){const at=(d,h)=>fa(d)+yr(d)+(h?' ساعت '+num(h):'');
- if(!isMain(t))return fa(t.d)+(t.t?' از ساعت '+num(t.t):'')+(t.e?' تا '+num(t.e):'');
+ if(!isMain(t))return fa(t.d)+(t.t?' از ساعت '+num(t.t):'')+(t.ed&&t.ed!=t.d?' تا '+at(t.ed,t.e):t.e?' تا '+num(t.e):'');
  return 'شروع: '+at(t.d,t.t)+(!t.long&&t.ed?'\nپایان: '+at(t.ed,t.e):'')}
 ['jy','jm','jd'].forEach(id=>$(id).onchange=()=>{fill(+$('jy').value,+$('jm').value,+$('jd').value);draw()});tab=-1;start();
 function clearHM(k){document.querySelectorAll((k?'[data-for='+k+']':'.hm')+' select').forEach(s=>s.selectedIndex=0)}
@@ -596,7 +598,7 @@ $('help').onclick=()=>$('help').setAttribute('aria-pressed',$('help').getAttribu
 $('edit').onclick=()=>{const t=$('title');t.readOnly=!t.readOnly;$('edit').textContent=t.readOnly?'ویرایش عنوان':'ذخیره';if(!t.readOnly)t.focus();else save()};
 $('form').onsubmit=e=>{e.preventDefault();const n=$('text').value.trim();if(!n)return;if(editing){saveEdit(n);return}if(dup(n,tab==1))return;
  const sd=tab==1?PS.get():$('date').value||iso(),nt=new Date().toTimeString().slice(0,5);if(!$('time').value&&sd==iso()&&(!$('end').value||$('end').value>nt||(tab==1&&PE.get()>sd)))$('time').value=nt;
- const lg=$('long').getAttribute('aria-pressed')=='true',edv=peT?PE.get():($('end').value?PS.get():''),bad=tab==1&&!lg&&!!edv&&edv+($('end').value||'23:59')<PS.get()+($('time').value||'00:00');$('err').hidden=!bad;if(bad)return;$('sp').hidden=$('ep').hidden=true; tasks.push({n,d:tab==1?PS.get():$('date').value||iso(),ed:tab==1&&!lg?edv:'',t:$('time').value,p:+$('pri').value,s:+$('st').value,e:$('end').value,main:tab==1,since:tab==1&&PS.get()<iso()?+new Date(PS.get()+'T'+($('time').value||'00:00')):0,help:$('help').getAttribute('aria-pressed')=='true',long:tab==1&&$('long').getAttribute('aria-pressed')=='true'});$('long').setAttribute('aria-pressed','false');$('help').setAttribute('aria-pressed','false');only=-1;$('text').value='';$('time').value='';$('end').value='';clearHM();peT=false;PS.put(iso());PE.put(iso());save();draw()};
+ const lg=$('long').getAttribute('aria-pressed')=='true',sday=tab==1?PS.get():$('date').value||iso(),edv=peT?PE.get():(tab==1&&$('end').value?PS.get():''),bad=!lg&&!!edv&&edv+($('end').value||'23:59')<sday+($('time').value||'00:00');$('err').hidden=!bad;if(bad)return;$('sp').hidden=$('ep').hidden=true; tasks.push({n,d:tab==1?PS.get():$('date').value||iso(),ed:!lg?edv:'',t:$('time').value,p:+$('pri').value,s:+$('st').value,e:$('end').value,main:tab==1,since:tab==1&&PS.get()<iso()?+new Date(PS.get()+'T'+($('time').value||'00:00')):0,help:$('help').getAttribute('aria-pressed')=='true',long:tab==1&&$('long').getAttribute('aria-pressed')=='true'});$('long').setAttribute('aria-pressed','false');$('help').setAttribute('aria-pressed','false');only=-1;$('text').value='';$('time').value='';$('end').value='';clearHM();peT=false;PS.put(iso());PE.put(iso());save();draw()};
 draw();
 </script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>

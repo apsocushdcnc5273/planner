@@ -1,4 +1,4 @@
-const C='planner-v44',F=['./','index.html','manifest.json','icon-192.png','icon-512.png'];
+const C='planner-v45',F=['./','index.html','manifest.json','icon-192.png','icon-512.png'];
 const FONTS='https://fonts.googleapis.com/css2?family=Lalezar&family=Vazirmatn:wght@400;600&display=swap';
 // فونت‌ها همان موقع نصب ذخیره می‌شوند؛ اگر نشد، نصب برنامه خراب نمی‌شود
 async function fonts(){const c=await caches.open(C),r=await fetch(FONTS,{mode:'cors'});if(!r.ok)return;
