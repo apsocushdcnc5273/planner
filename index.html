@@ -324,7 +324,13 @@ const fa=d=>d?new Date(d+'T12:00').toLocaleDateString((EN?'en-US-u-ca-persian':'
 let tasks=[],tab=0,day=iso();
 try{tasks=JSON.parse(localStorage.getItem('tasks'))||[];const t=localStorage.getItem('title');if(t!==null)$('title').value=t}catch(e){try{localStorage.setItem('tasks_broken',localStorage.getItem('tasks'))}catch(x){}tasks=[]}
 let db=null;
-function put(k,v){const s=JSON.stringify(v);if(!db){localStorage.setItem(k,s);return}const x=db.transaction('s','readwrite');x.objectStore('s').put(s,k);x.onabort=()=>warn()}
+function put(k,v){const s=JSON.stringify(v);RAW[k]=s;if(!db){localStorage.setItem(k,s);return}const x=db.transaction('s','readwrite');x.objectStore('s').put(s,k);x.onabort=()=>warn();x.oncomplete=()=>bus&&bus.postMessage(1)}
+const RAW={},bus=window.BroadcastChannel?new BroadcastChannel('planner'):null;
+function sync(){if(!db)return;const got={},x=db.transaction('s'),keys=['tasks','habits','goals'];keys.forEach(k=>{const r=x.objectStore('s').get(k);r.onsuccess=()=>got[k]=r.result});
+ x.oncomplete=()=>{let changed=false;keys.forEach(k=>{const v=got[k];if(v==null||v===RAW[k])return;RAW[k]=v;changed=true;const a=JSON.parse(v);if(k=='tasks')tasks=a;else if(k=='habits')habits=a;else goals=a});
+  if(changed){if(editing){editing=null;editUI();resetForm()}openTask=null;draw()}}}
+if(bus)bus.onmessage=sync;
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible')sync()});addEventListener('focus',sync);addEventListener('pageshow',sync);
 async function start(){
  const m=document.querySelector('main');m.inert=true;let moved=false;try{moved=localStorage.getItem('idb')=='1'}catch(e){}
  try{db=await new Promise((ok,no)=>{const r=indexedDB.open('planner',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
