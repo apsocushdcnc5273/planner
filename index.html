@@ -271,6 +271,7 @@ body[data-tab] article.task,body[data-tab] article.goal{border:2px solid #c9a648
 body[data-tab] article.task:not(.linked)::after{content:"";position:absolute;top:-2px;left:0;right:0;margin:auto;width:96px;height:7px;border-radius:0 0 8px 8px;background:var(--c,#c9a648)}
 body[data-tab] article.task.ghost{border-style:dashed!important}
 body[data-tab] .count,body[data-tab] .rep{outline:0!important;border:1.5px solid #d9b650!important;box-shadow:none!important}
+.old{margin-top:18px}.old>summary{font:20px Lalezar,Vazirmatn,sans-serif;color:var(--ink);background:var(--card);border:1.5px solid #d9b650;border-radius:99px;padding:8px}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
@@ -540,22 +541,30 @@ function saveEdit(n){const t=editing,m=isMain(t),lg=m&&$('long').getAttribute('a
 function norm(x){return (x||'').replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/\u200c/g,' ').trim().toLowerCase()}
 function tick(){if(iso()!=born&&!$('text').value&&tab<0)location.reload();document.querySelectorAll('.timer').forEach(timerFill);document.querySelectorAll('.gt').forEach(goalFill);paintSky();upNext();document.querySelectorAll('.alert:not(#warn)').forEach(alertFill);document.querySelectorAll('.left').forEach(e=>e.textContent=left(e.task));$('clock').textContent=new Date().toLocaleTimeString((EN?'en-US':'fa-IR'),{hourCycle:'h23'})}
 let only=-1;
+var openOld={4:false,5:false};
 function daily(){
  const v=$('view'),today=iso(),f=n=>n.toLocaleString('fa-IR');
- // every unfinished daily task is always listed; finished ones stay until their day passes
- const list=tasks.filter(t=>!isMain(t)&&((t.s!=4&&t.s!=5)||(t.ed||t.d)>=today));
+ // nothing is ever left out: every daily task is in exactly one place below, and the counters count all of them
+ const all=tasks.filter(t=>!isMain(t));
+ const old=t=>(t.s==4||t.s==5)&&(t.ed||t.d)<today,list=all.filter(t=>!old(t));
  const key=t=>t.d<=today&&(t.ed||t.d)>=today?today:t.d;
+ const byTime=(a,b)=>(a.t||'99').localeCompare(b.t||'99')||a.p-b.p;
  const now=list.filter(t=>key(t)==today),pc=now.length?Math.round(now.filter(t=>t.s==4).length*100/now.length):0;
  v.append(el('h2','','پیشرفت امروز: '+f(pc)+'٪'));
  const bar=el('progress');bar.max=100;bar.value=pc;bar.style.cssText='width:100%;height:14px;accent-color:var(--gold)';v.append(bar);
  const g=el('div','three');
- S.forEach((s,i)=>{const b=el('button','count',s);b.prepend(el('strong','',f(list.filter(t=>t.s==i).length)));b.style.fontSize='12px';b.disabled=true;g.append(b)});
+ S.forEach((s,i)=>{const b=el('button','count',s);b.prepend(el('strong','',f(all.filter(t=>t.s==i).length)));b.style.fontSize='12px';b.disabled=true;g.append(b)});
  v.append(g);
  const keys=[...new Set(list.map(key))].sort((a,b)=>{const r=x=>x==today?0:x>today?1:2;return r(a)-r(b)||(r(a)==2?b.localeCompare(a):a.localeCompare(b))});
  if(!keys.includes(today))keys.unshift(today);
  keys.forEach(k=>{v.append(el('h2','',(k==today?'امروز، ':k<today?'مانده از ':'')+fa(k)+yr(k)));
-  const d=list.filter(t=>key(t)==k).sort((a,b)=>(a.t||'99').localeCompare(b.t||'99')||a.p-b.p);
-  d.forEach(t=>v.append(card(t)));if(!d.length)v.append(el('p','empty','کاری برای امروز نیست.'))})}
+  const d=list.filter(t=>key(t)==k).sort(byTime);
+  d.forEach(t=>v.append(card(t)));if(!d.length)v.append(el('p','empty','کاری برای امروز نیست.'))});
+ [[4,'🏆 انجام‌شده‌های روزهای قبل'],[5,'⏳ انجام‌نشده‌های روزهای قبل']].forEach(([st,title])=>{
+  const d=all.filter(t=>old(t)&&t.s==st).sort((a,b)=>b.d.localeCompare(a.d)||byTime(a,b));if(!d.length)return;
+  const box=el('details','old'),inner=el('div');let i=0;box.append(el('summary','',title+' ('+f(d.length)+')'),inner);
+  const more=el('button','big','نمایش بیشتر'),next=()=>{d.slice(i,i+=30).forEach(t=>inner.append(card(t)));more.hidden=i>=d.length};more.onclick=next;box.append(more);next();
+  box.open=openOld[st];box.ontoggle=()=>{if(box.isConnected)openOld[st]=box.open};v.append(box)})}
 const J=new Intl.DateTimeFormat('en-US-u-ca-persian',{year:'numeric',month:'numeric',day:'numeric'});
 const M=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
 const days=[];for(let i=Math.round((new Date('2024-03-20T12:00')-new Date(day+'T12:00'))/864e5);i<=1830;i++){const d=new Date(day+'T12:00');d.setDate(d.getDate()+i);const p={};J.formatToParts(d).forEach(x=>p[x.type]=parseInt(x.value));days.push({y:p.year,m:p.month,d:p.day,iso:new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)})}
