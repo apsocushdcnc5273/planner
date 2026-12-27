@@ -266,6 +266,11 @@ body[data-sky=night] [data-season=winter] .tree,body[data-sky=night] [data-seaso
 #splash .o{color:#c9a648;margin-top:12px;letter-spacing:8px}
 [hidden]{display:none!important}
 #sp #jdbox{margin-top:0}
+/* one clean, mirrored frame for every card */
+body[data-tab] article.task,body[data-tab] article.goal{border:2px solid #c9a648!important;border-radius:26px!important;outline:0!important;background:linear-gradient(#fffefb,#fff8e4)!important;box-shadow:inset 0 0 0 4px #fff,inset 0 0 0 5px #e3cc85,0 8px 22px #8a641024!important;margin-inline:0;padding-inline:20px}
+body[data-tab] article.task:not(.linked)::after{content:"";position:absolute;top:-2px;left:0;right:0;margin:auto;width:96px;height:7px;border-radius:0 0 8px 8px;background:var(--c,#c9a648)}
+body[data-tab] article.task.ghost{border-style:dashed!important}
+body[data-tab] .count,body[data-tab] .rep{outline:0!important;border:1.5px solid #d9b650!important;box-shadow:none!important}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
@@ -536,16 +541,21 @@ function norm(x){return (x||'').replace(/ي/g,'ی').replace(/ك/g,'ک').replace(
 function tick(){if(iso()!=born&&!$('text').value&&tab<0)location.reload();document.querySelectorAll('.timer').forEach(timerFill);document.querySelectorAll('.gt').forEach(goalFill);paintSky();upNext();document.querySelectorAll('.alert:not(#warn)').forEach(alertFill);document.querySelectorAll('.left').forEach(e=>e.textContent=left(e.task));$('clock').textContent=new Date().toLocaleTimeString((EN?'en-US':'fa-IR'),{hourCycle:'h23'})}
 let only=-1;
 function daily(){
- const v=$('view'),d=tasks.filter(t=>t.d==day&&!isMain(t)),done=d.filter(t=>t.s==4).length,pc=d.length?Math.round(done*100/d.length):0;
- v.append(el('h2','','پیشرفت این روز: '+pc.toLocaleString((EN?'en-US':'fa-IR'))+'٪'));
+ const v=$('view'),today=iso(),f=n=>n.toLocaleString('fa-IR');
+ // every unfinished daily task is always listed; finished ones stay until their day passes
+ const list=tasks.filter(t=>!isMain(t)&&((t.s!=4&&t.s!=5)||(t.ed||t.d)>=today));
+ const key=t=>t.d<=today&&(t.ed||t.d)>=today?today:t.d;
+ const now=list.filter(t=>key(t)==today),pc=now.length?Math.round(now.filter(t=>t.s==4).length*100/now.length):0;
+ v.append(el('h2','','پیشرفت امروز: '+f(pc)+'٪'));
  const bar=el('progress');bar.max=100;bar.value=pc;bar.style.cssText='width:100%;height:14px;accent-color:var(--gold)';v.append(bar);
  const g=el('div','three');
- S.forEach((s,i)=>{const b=el('button','count pick',s);b.prepend(el('strong','',d.filter(t=>t.s==i).length.toLocaleString((EN?'en-US':'fa-IR'))));b.style.fontSize='12px';b.disabled=true;g.append(b)});
+ S.forEach((s,i)=>{const b=el('button','count',s);b.prepend(el('strong','',f(list.filter(t=>t.s==i).length)));b.style.fontSize='12px';b.disabled=true;g.append(b)});
  v.append(g);
- v.append(el('h2','',only<0?'برنامه‌ی '+fa(day):S[only]));
- const list=d.filter(t=>only<0||t.s==only).sort((a,b)=>(a.t||'99').localeCompare(b.t||'99')||a.p-b.p);
- list.forEach(t=>v.append(card(t)));
- if(!list.length)v.append(el('p','empty','کاری اینجا نیست.'))}
+ const keys=[...new Set(list.map(key))].sort((a,b)=>{const r=x=>x==today?0:x>today?1:2;return r(a)-r(b)||(r(a)==2?b.localeCompare(a):a.localeCompare(b))});
+ if(!keys.includes(today))keys.unshift(today);
+ keys.forEach(k=>{v.append(el('h2','',(k==today?'امروز، ':k<today?'مانده از ':'')+fa(k)+yr(k)));
+  const d=list.filter(t=>key(t)==k).sort((a,b)=>(a.t||'99').localeCompare(b.t||'99')||a.p-b.p);
+  d.forEach(t=>v.append(card(t)));if(!d.length)v.append(el('p','empty','کاری برای امروز نیست.'))})}
 const J=new Intl.DateTimeFormat('en-US-u-ca-persian',{year:'numeric',month:'numeric',day:'numeric'});
 const M=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
 const days=[];for(let i=Math.round((new Date('2024-03-20T12:00')-new Date(day+'T12:00'))/864e5);i<=1830;i++){const d=new Date(day+'T12:00');d.setDate(d.getDate()+i);const p={};J.formatToParts(d).forEach(x=>p[x.type]=parseInt(x.value));days.push({y:p.year,m:p.month,d:p.day,iso:new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)})}
@@ -604,7 +614,7 @@ $('help').onclick=()=>$('help').setAttribute('aria-pressed',$('help').getAttribu
 $('edit').onclick=()=>{const t=$('title');t.readOnly=!t.readOnly;$('edit').textContent=t.readOnly?'ویرایش عنوان':'ذخیره';if(!t.readOnly)t.focus();else save()};
 $('form').onsubmit=e=>{e.preventDefault();const n=$('text').value.trim();if(!n)return;if(editing){saveEdit(n);return}if(dup(n,tab==1))return;
  const sd=tab==1?PS.get():$('date').value||iso(),nt=new Date().toTimeString().slice(0,5);if(!$('time').value&&sd==iso()&&(!$('end').value||$('end').value>nt||(tab==1&&PE.get()>sd)))$('time').value=nt;
- const lg=$('long').getAttribute('aria-pressed')=='true',sday=tab==1?PS.get():$('date').value||iso(),edv=peT?PE.get():(tab==1&&$('end').value?PS.get():''),bad=!lg&&!!edv&&edv+($('end').value||'23:59')<sday+($('time').value||'00:00');$('err').hidden=!bad;if(bad)return;$('sp').hidden=$('ep').hidden=true; tasks.push({n,d:tab==1?PS.get():$('date').value||iso(),ed:!lg?edv:'',t:$('time').value,p:+$('pri').value,s:+$('st').value,e:$('end').value,main:tab==1,since:tab==1&&PS.get()<iso()?+new Date(PS.get()+'T'+($('time').value||'00:00')):0,help:$('help').getAttribute('aria-pressed')=='true',long:tab==1&&$('long').getAttribute('aria-pressed')=='true'});$('long').setAttribute('aria-pressed','false');$('help').setAttribute('aria-pressed','false');only=-1;$('text').value='';$('time').value='';$('end').value='';clearHM();peT=false;PS.put(iso());PE.put(iso());save();draw()};
+ const lg=$('long').getAttribute('aria-pressed')=='true',sday=tab==1?PS.get():$('date').value||iso(),edv=peT?PE.get():(tab==1&&$('end').value?PS.get():''),bad=!lg&&!!edv&&edv+($('end').value||'23:59')<sday+($('time').value||'00:00');$('err').hidden=!bad;if(bad)return;$('sp').hidden=$('ep').hidden=true; tasks.push({n,d:tab==1?PS.get():$('date').value||iso(),ed:!lg?edv:'',t:$('time').value,p:+$('pri').value,s:+$('st').value,e:$('end').value,main:tab==1,since:tab==1&&PS.get()<iso()?+new Date(PS.get()+'T'+($('time').value||'00:00')):0,help:$('help').getAttribute('aria-pressed')=='true',long:tab==1&&$('long').getAttribute('aria-pressed')=='true'});$('long').setAttribute('aria-pressed','false');$('help').setAttribute('aria-pressed','false');only=-1;$('text').value='';$('time').value='';$('end').value='';clearHM();peT=false;setDay(iso());PS.put(iso());PE.put(iso());save();draw()};
 draw();
 </script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
